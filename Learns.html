@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>రాణి గారి కోసం</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu&display=swap" rel="stylesheet">
+
+<style>
+body{
+    margin:0;
+    font-family:'Noto Sans Telugu',sans-serif;
+    background:linear-gradient(135deg,#ffdde1,#ee9ca7);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+
+/* TOP BAR */
+.topbar{
+    position:absolute;
+    top:10px;
+    width:95%;
+    display:flex;
+    justify-content:space-between;
+    color:white;
+    font-size:18px;
+    font-weight:bold;
+}
+
+/* MAIN */
+.container{
+    width:90%;
+    max-width:420px;
+    text-align:center;
+}
+
+.card{
+    background:white;
+    padding:25px;
+    border-radius:25px;
+    font-size:26px;
+    margin-bottom:20px;
+}
+
+/* BUTTON */
+button{
+    width:100%;
+    padding:18px;
+    border:none;
+    border-radius:30px;
+    font-size:22px;
+    margin-top:15px;
+}
+
+.speak{
+    background:#ff4d8d;
+    color:white;
+}
+.speak.listening{
+    background:red;
+}
+
+.listen{
+    background:#ffd166;
+}
+
+.result{
+    margin-top:15px;
+    color:white;
+    font-size:20px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="topbar">
+<div>🔥 <span id="streak">0</span></div>
+<div>🎯 <span id="accuracy">0</span>%</div>
+<div>💰 ₹<span id="money">0</span></div>
+</div>
+
+<div class="container">
+
+<div style="color:white;font-size:18px;margin-bottom:10px;">
+📝 <span id="daily">0</span>/20
+</div>
+
+<div class="card" id="sentence"></div>
+
+<button class="speak" id="speakBtn">🎤 మాట్లాడండి</button>
+<button class="listen" id="listenBtn" style="display:none;">🔊 వినండి</button>
+
+<div class="result" id="result"></div>
+
+</div>
+
+<script>
+
+// TELUGU SENTENCES
+const sentences=[
+"నీ పేరు ఏమిటి",
+"ఇక్కడ కూర్చోండి",
+"నెమ్మదిగా మాట్లాడండి",
+"ఇది ఎంత ధర",
+"దయచేసి వేచి ఉండండి",
+"నీకు నీరు కావాలా",
+"ఇక్కడికి రండి",
+"అక్కడ పెట్టండి",
+"ఇది నాకు ఇవ్వండి",
+"రేపు మళ్ళీ రండి"
+];
+
+// STORAGE
+let money=parseInt(localStorage.getItem("money"))||0;
+let streak=parseInt(localStorage.getItem("streak"))||0;
+let dailyData=JSON.parse(localStorage.getItem("dailyData"))||{};
+let correct=parseInt(localStorage.getItem("correct"))||0;
+let total=parseInt(localStorage.getItem("total"))||0;
+
+let today=new Date().toDateString();
+let yesterday=new Date();
+yesterday.setDate(new Date().getDate()-1);
+yesterday=yesterday.toDateString();
+
+let lastActive=localStorage.getItem("lastActiveDate");
+
+let dailyCount=dailyData[today]||0;
+
+// ACCURACY
+function updateAccuracy(){
+    let acc = total===0 ? 0 : Math.round((correct/total)*100);
+    document.getElementById("accuracy").innerText = acc;
+}
+
+// STREAK
+function updateStreak(){
+    if(lastActive===today) return;
+
+    if(lastActive===yesterday){
+        streak++;
+    } else {
+        streak=1;
+    }
+
+    localStorage.setItem("streak",streak);
+    localStorage.setItem("lastActiveDate",today);
+
+    if(streak%7===0){
+        money+=20;
+        alert("🎉 బోనస్ ₹20!");
+    }
+}
+
+// INIT UI
+document.getElementById("money").innerText=money;
+document.getElementById("streak").innerText=streak;
+document.getElementById("daily").innerText=dailyCount;
+updateAccuracy();
+
+// SENTENCE
+let current="";
+function newSentence(){
+    current=sentences[Math.floor(Math.random()*sentences.length)];
+    document.getElementById("sentence").innerText=current;
+}
+newSentence();
+
+// MATCH
+function similarity(a,b){
+    a=a.replace(/[^\u0C00-\u0C7F]/g,"");
+    b=b.replace(/[^\u0C00-\u0C7F]/g,"");
+    let same=0;
+    for(let i=0;i<Math.min(a.length,b.length);i++){
+        if(a[i]===b[i]) same++;
+    }
+    return same/Math.max(a.length,b.length);
+}
+
+// VOICE
+function speak(text){
+    let s=new SpeechSynthesisUtterance(text);
+    s.lang="te-IN";
+    s.rate=0.85;
+    speechSynthesis.speak(s);
+}
+
+// BUTTON
+document.getElementById("speakBtn").onclick = function(){
+
+    if(dailyCount >= 20){
+        endDay();
+        return;
+    }
+
+    const speakBtn = this;
+
+    const rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    rec.lang = "te-IN";
+
+    let isHandled = false; // prevents double reset
+
+    // UI START
+    speakBtn.classList.add("listening");
+    speakBtn.innerText = "🎙️ వింటున్నాను...";
+
+    rec.start();
+
+    // 🎤 SUCCESS
+    rec.onresult = (e)=>{
+        isHandled = true;
+
+        let spoken = e.results[0][0].transcript;
+
+        total++;
+
+        if(similarity(spoken, current) >= 0.8){
+
+            correct++;
+            money++;
+            dailyCount++;
+
+            dailyData[today] = dailyCount;
+
+            localStorage.setItem("money", money);
+            localStorage.setItem("dailyData", JSON.stringify(dailyData));
+            localStorage.setItem("correct", correct);
+            localStorage.setItem("total", total);
+
+            updateStreak();
+            updateAccuracy();
+
+            document.getElementById("money").innerText = money;
+            document.getElementById("daily").innerText = dailyCount;
+
+            document.getElementById("result").innerText = "🌟 చాలా బాగా చెప్పారు";
+            speak("చాలా బాగా చెప్పారు");
+
+            if(dailyCount >= 20){
+                setTimeout(endDay, 1500);
+            } else {
+                setTimeout(newSentence, 1500);
+            }
+
+        } else {
+            document.getElementById("result").innerText = "మళ్లీ ప్రయత్నించండి";
+            speak("మళ్లీ ప్రయత్నించండి");
+        }
+    };
+
+    // 🛑 WHEN USER STOPS TALKING
+    rec.onspeechend = () => {
+        rec.stop();
+    };
+
+    // ❌ ERROR (like no speech)
+    rec.onerror = () => {
+        resetButton();
+        document.getElementById("result").innerText = "మాట్లాడండి 😊";
+    };
+
+    // 🔁 ALWAYS RESET BUTTON
+    rec.onend = () => {
+        if(!isHandled){
+            document.getElementById("result").innerText = "మాట్లాడలేదు 😊";
+        }
+        resetButton();
+    };
+
+    function resetButton(){
+        speakBtn.classList.remove("listening");
+        speakBtn.innerText = "🎤 మాట్లాడండి";
+    }
+};
+
+// END DAY
+function endDay(){
+    document.getElementById("sentence").innerText="ఈరోజుకి వాక్యాలు పూర్తయ్యాయి 🎉";
+    document.getElementById("result").innerText="మళ్లీ రేపు రండి";
+    document.getElementById("speakBtn").disabled=true;
+    speak("ఈరోజుకి వాక్యాలు పూర్తయ్యాయి, మళ్లీ రేపు రండి");
+}
+
+</script>
+
+</body>
+</html>
